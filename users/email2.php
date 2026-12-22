@@ -5,21 +5,20 @@ include 'stop_permanent_automate.php';
 include '../backup/_email_backup.php';
 // include '../sms/_sms_automation.php';
 require_once '_sendMail.php';
-require_once '../sms/_credentials.php';
 
 error_reporting(0);
 
 // The backup include (full DB export + SMTP send) can take longer than MySQL's
 // wait_timeout, so the original $link gets closed by the server and further
-// queries fail with "MySQL server has gone away". Reopen $link before continuing.
+// queries fail with "MySQL server has gone away". Reopen $link before continuing
+// by re-running connection.php, which stays the single source of DB credentials.
 function reconnectDb()
 {
-	global $link, $servername, $username, $password, $dbname;
+	global $link;
 	if ($link instanceof mysqli) {
 		@mysqli_close($link);
 	}
-	$link = mysqli_connect($servername, $username, $password, $dbname)
-		or die("Cannot Connect to the database!");
+	require __DIR__ . '/connection.php';
 }
 
 $day = date("D");
