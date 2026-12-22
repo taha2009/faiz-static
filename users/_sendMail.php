@@ -6,7 +6,7 @@ use PHPMailer\PHPMailer\Exception;
 require '../vendor/autoload.php';
 require_once 'connection.php';
 
-function sendEmail(array $to, $subject, $bodyHtml)
+function sendEmail(array $to, $subject, $bodyHtml, $attachmentContent = null, $attachmentName = null)
 {
 	$mail = new PHPMailer(true);
 
@@ -33,6 +33,15 @@ function sendEmail(array $to, $subject, $bodyHtml)
 		$mail->isHTML(true);
 		$mail->Subject = $subject;
 		$mail->Body    = $bodyHtml;
+
+		if ($attachmentContent !== null && $attachmentContent !== '') {
+			$mail->addStringAttachment(
+				$attachmentContent,
+				$attachmentName ?: 'attachment',
+				'base64',
+				'application/octet-stream'
+			);
+		}
 
 		$mail->send();
 

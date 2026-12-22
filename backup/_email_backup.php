@@ -7,8 +7,7 @@ $mysqlUserName      = $username;
 $mysqlPassword      = $password;
 $mysqlHostName      = $servername;
 $DbName             = $dbname;
-$backup_name        = "mybackup.sql";
-$tables             = "Your tables";
+$backup_name        = "mybackup_" . date('Y-m-d') . ".sql";
 
 //or add 5th parameter(array) of specific tables:    array("mytable1","mytable2","mytable3") for multiple tables
 
@@ -70,14 +69,13 @@ function Export_Database($host, $user, $pass, $name,  $tables = false, $backup_n
     //        header("Content-Transfer-Encoding: Binary"); 
     //        header("Content-disposition: attachment; filename=\"".$backup_name."\"");  
     return $content;
-    exit;
 }
 
-$content = Export_Database($mysqlHostName, $mysqlUserName, $mysqlPassword, $DbName,  $tables = false, $backup_name = false);
+$content = Export_Database($mysqlHostName, $mysqlUserName, $mysqlPassword, $DbName, false, $backup_name);
 $subject = 'database backup ' . date('d/m/Y');
 echo "now sending email";
 $emails = [
     'yusuf4u52@gmail.com'
 ];
-sendEmail($emails, $subject, $content);
+sendEmail($emails, $subject, 'Please find the database backup attached.', $content, $backup_name);
 echo "########## backup completed ##############";

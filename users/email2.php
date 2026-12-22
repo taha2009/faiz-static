@@ -5,18 +5,36 @@ include 'stop_permanent_automate.php';
 include '../backup/_email_backup.php';
 // include '../sms/_sms_automation.php';
 require_once '_sendMail.php';
+require_once '../sms/_credentials.php';
 
 error_reporting(0);
+
+// The backup include (full DB export + SMTP send) can take longer than MySQL's
+// wait_timeout, so the original $link gets closed by the server and further
+// queries fail with "MySQL server has gone away". Reopen $link before continuing.
+function reconnectDb()
+{
+	global $link, $servername, $username, $password, $dbname;
+	if ($link instanceof mysqli) {
+		@mysqli_close($link);
+	}
+	$link = mysqli_connect($servername, $username, $password, $dbname)
+		or die("Cannot Connect to the database!");
+}
+
 $day = date("D");
 if ($day == 'Sat') {
 	exit;
 }
+reconnectDb();
+
 $sql = mysqli_query($link, "SELECT t.id, c.Thali, t.NAME, t.CONTACT, t.Transporter, t.Full_Address, c.Operation,c.id,t.markaz
 						from change_table as c
 						inner join thalilist as t on (c.userid = t.id)
-						WHERE c.processed = 0");
+						WHERE c.processed = 0") or die(mysqli_error($link));
 $request = array();
-$processed_ids = array();
+$processed = array();
+$msgvar = '';
 echo "<pre>";
 while ($row = mysqli_fetch_assoc($sql)) {
 	$request[$row['Transporter']][$row['Operation']][] = $row;
@@ -47,7 +65,7 @@ foreach ($request as $transporter_name => $thalis) {
 }
 //----------------- Transporter wise count daily----------------------
 $msgvar .= "\n<b>Transporter Count</b>\n";
-$sql = mysqli_query($link, "SELECT Transporter,count(*) as tcount FROM `thalilist` WHERE Active = 1 and Transporter != 'Transporter' group by Transporter");
+$sql = mysqli_query($link, "SELECT Transporter,count(*) as tcount FROM `thalilist` WHERE Active = 1 and Transporter != 'Transporter' group by Transporter") or die(mysqli_error($link));
 $tomorrow_date = date("Y-m-d", strtotime("+ 1 day"));
 while ($row = mysqli_fetch_assoc($sql)) {
 	$msgvar .= 	sprintf("%s\n", $row['Transporter'] . ' ' . $row['tcount']);
@@ -55,7 +73,7 @@ while ($row = mysqli_fetch_assoc($sql)) {
 	mysqli_query($link, $insert_sql) or die(mysqli_error($link));
 }
 //-------------------------------------------------------------------
-$result = mysqli_query($link, "SELECT * FROM thalilist WHERE Active='1' ");
+$result = mysqli_query($link, "SELECT * FROM thalilist WHERE Active='1' ") or die(mysqli_error($link));
 $count = mysqli_num_rows($result);
 $hijridate = getTodayDateHijri();
 $gregoraindate = date("Y-m-d");
@@ -66,7 +84,7 @@ $myfile = fopen("requestarchive.txt", "a") or die("Unable to open file!");
 $txt = date('d/m/Y') . "\n" . $msgvar . "\n";
 fwrite($myfile, $txt);
 fclose($myfile);
-mysqli_query($link, "UPDATE thalilist SET thalicount = thalicount + 1 WHERE Active='1'");
+mysqli_query($link, "UPDATE thalilist SET thalicount = thalicount + 1 WHERE Active='1'") or die(mysqli_error($link));
 $msgvar = str_replace("\n", "<br>", $msgvar);
 
 $emails = [
@@ -80,5 +98,8 @@ $emails = [
 ];
 
 sendEmail($emails, 'Start Stop update ' . $tomorrow_date, $msgvar);
-mysqli_query($link, "update change_table set processed = 1 where id in (" . implode(',', $processed) . ")");
+reconnectDb();
+if (!empty($processed)) {
+	mysqli_query($link, "update change_table set processed = 1 where id in (" . implode(',', $processed) . ")") or die(mysqli_error($link));
+}
 
